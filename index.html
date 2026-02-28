@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>駅ココ！プロトタイプ</title>
+    <style>
+        /* 電車内でも見やすいシンプルで大きなデザイン */
+        body { font-family: sans-serif; text-align: center; padding-top: 50px; background: #f0f4f8; }
+        #station-display { font-size: 2rem; font-weight: bold; margin: 20px 0; color: #004080; }
+        #line-display { font-size: 1.2rem; color: #666; }
+        button { padding: 15px 30px; font-size: 1rem; cursor: pointer; border-radius: 10px; border: none; background: #007bff; color: white; }
+    </style>
+</head>
+<body>
+
+    <h1>🚃 今、どこ？</h1>
+    
+    <div id="result-area">
+        <p id="line-display">ここに路線名が出ます</p>
+        <div id="station-display">駅名を検索中...</div>
+    </div>
+
+    <button onclick="updateLocation()">現在地を更新する</button>
+    
+    <p id="status" style="font-size: 0.8rem; color: #888; margin-top: 20px;"></p>
+
+    <script>
+        const stationDiv = document.getElementById('station-display');
+        const lineDiv = document.getElementById('line-display');
+        const statusDiv = document.getElementById('status');
+
+        // 1. ボタンを押したら位置情報を取得
+        function updateLocation() {
+            if (!navigator.geolocation) {
+                statusDiv.textContent = "GPSが使えません";
+                return;
+            }
+            statusDiv.textContent = "GPS取得中...";
+            
+            navigator.geolocation.getCurrentPosition(
+                (position) => {
+                    const lat = position.coords.latitude;
+                    const lng = position.coords.longitude;
+                    statusDiv.textContent = `座標取得完了 (${lat.toFixed(3)}, ${lng.toFixed(3)})`;
+                    
+                    // 2. 取得した座標をAPIに渡す
+                    fetchStation(lat, lng);
+                },
+                (error) => {
+                    statusDiv.textContent = "GPSエラー: " + error.message;
+                }
+            );
+        }
+
+        // 3. Heart Rails Express APIを叩いて駅名をもらう
+        async function fetchStation(lat, lng) {
+            stationDiv.textContent = "駅を探しています...";
+            
+            // APIのURLを作成 (x=経度, y=緯度)
+            const url = `https://express.heartrails.com/api/json?method=getStations&x=${lng}&y=${lat}`;
+
+            try {
+                const response = await fetch(url);
+                const data = await response.json();
+
+                if (data.response.station && data.response.station.length > 0) {
+                    const s = data.response.station[0]; // 一番近い駅
+                    lineDiv.textContent = s.line;
+                    stationDiv.textContent = s.name + "駅";
+                } else {
+                    stationDiv.textContent = "近くに駅が見つかりません";
+                }
+            } catch (e) {
+                stationDiv.textContent = "通信エラー";
+                console.error(e);
+            }
+        }
+    </script>
+</body>
+</html>
